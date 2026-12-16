@@ -1,24 +1,22 @@
 import { Router } from "express";
 import multer from "multer";
 import path from "path";
+import { v4 as uuidv4 } from "uuid";
 import { AppError, extractText } from "../services/pdfExtract.js";
+import { extractLinks } from "../services/pdfLinks.js";
+import { parseResume } from "../services/parseResume.js";
 
 const router = Router();
 
 const MAX_FILE_SIZE = 5 * 1024 * 1024; // 5 MB
 
-// Store uploaded file in memory so we can inspect magic bytes and parse directly
 const upload = multer({
   storage: multer.memoryStorage(),
   limits: { fileSize: MAX_FILE_SIZE },
 });
 
 /**
- * Validates that the uploaded file is a genuine PDF:
- * - File is present
- * - Extension is .pdf
- * - MIME type is application/pdf
- * - First 4 bytes match "%PDF" magic header
+ * Validates that the uploaded file is a genuine PDF.
  */
 function validatePdfFile(file) {
   if (!file) {
@@ -42,18 +40,29 @@ function validatePdfFile(file) {
 
 /**
  * POST /api/upload
- * Step 1: Extracts text from the uploaded PDF and returns a preview.
+ * Extracts text + hyperlinks from the PDF and parses it into a structured profile.
  */
 router.post("/upload", upload.single("resume"), async (req, res, next) => {
   try {
     validatePdfFile(req.file);
 
-    const { text, pages } = await extractText(req.file.buffer);
+    const [{ text }, links] = await Promise.all([
+      extractText(req.file.buffer),
+      extractLinks(req.file.buffer),
+    ]);
+
+    const { profile, parsedBy, warnings } = await parseResume({
+      text,
+      pdfBuffer: req.file.buffer,
+      links,
+    });
 
     res.json({
-      textLength: text.length,
-      pages,
-      preview: text.slice(0, 500),
+      id: uuidv4(),
+      profile,
+      parsedBy,
+      warnings,
+      portfolioUrl: null,
     });
   } catch (err) {
     next(err);

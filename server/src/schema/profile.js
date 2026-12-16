@@ -2,7 +2,6 @@ import { z } from "zod";
 
 /**
  * Helper for optional nullable string fields.
- * Converts undefined/null/empty strings cleanly when needed.
  */
 const optStr = z.string().trim().optional().nullable();
 
@@ -41,13 +40,14 @@ export const projectSchema = z.object({
 });
 
 /**
- * Certification entry schema (object or plain string).
+ * Certification entry schema (object with optional link, or plain string).
  */
 export const certificationSchema = z.union([
   z.object({
     title: optStr,
     issuer: optStr,
     year: optStr,
+    link: optStr,
   }),
   z.string().trim(),
 ]);
@@ -73,6 +73,7 @@ export const profileSchema = z.object({
   name: optStr,
   headline: optStr,
   about: optStr,
+  aboutSource: z.enum(["resume", "generated"]).optional().nullable(),
   education: z.array(educationSchema).default([]),
   experience: z.array(experienceSchema).default([]),
   skills: z.array(z.string().trim()).default([]),
@@ -89,6 +90,7 @@ export function emptyProfile() {
     name: null,
     headline: null,
     about: null,
+    aboutSource: null,
     education: [],
     experience: [],
     skills: [],
