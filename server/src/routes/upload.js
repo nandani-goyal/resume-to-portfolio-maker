@@ -5,6 +5,7 @@ import { v4 as uuidv4 } from "uuid";
 import { AppError, extractText } from "../services/pdfExtract.js";
 import { extractLinks } from "../services/pdfLinks.js";
 import { parseResume } from "../services/parseResume.js";
+import { generatePortfolio, savePortfolio, saveProfile } from "../services/generator.js";
 
 const router = Router();
 
@@ -40,9 +41,13 @@ function validatePdfFile(file) {
 
 /**
  * POST /api/upload
- * Extracts text + hyperlinks from the PDF and parses it into a structured profile.
+ * Extracts text + hyperlinks, parses profile, generates & saves static portfolio.
  */
 router.post("/upload", upload.single("resume"), async (req, res, next) => {
+  // 90s request/socket timeout for upload + AI parsing
+  req.setTimeout(90_000);
+  res.setTimeout(90_000);
+
   try {
     validatePdfFile(req.file);
 
@@ -57,12 +62,16 @@ router.post("/upload", upload.single("resume"), async (req, res, next) => {
       links,
     });
 
+    const id = uuidv4();
+    const html = generatePortfolio(profile);
+    await Promise.all([savePortfolio(id, html), saveProfile(id, profile)]);
+
     res.json({
-      id: uuidv4(),
+      id,
       profile,
       parsedBy,
       warnings,
-      portfolioUrl: null,
+      portfolioUrl: `/portfolio/${id}`,
     });
   } catch (err) {
     next(err);

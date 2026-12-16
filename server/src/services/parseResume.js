@@ -5,9 +5,6 @@ import { verifyProfile } from "./verify.js";
 
 /**
  * Orchestrates two-tier resume parsing (Tier 1: Gemini, Tier 2: Rule-based fallback).
- *
- * @param {{ text: string, pdfBuffer: Buffer, links: Array<{ page: number, url: string, label: string }> }} input
- * @returns {Promise<{ profile: object, parsedBy: "gemini" | "fallback", warnings: string[] }>}
  */
 export async function parseResume({ text = "", pdfBuffer = null, links = [] }) {
   const warnings = [];
@@ -49,18 +46,16 @@ export async function parseResume({ text = "", pdfBuffer = null, links = [] }) {
     parsedBy = "fallback";
   }
 
-  // "Not a resume" check (when Gemini parsed it; fallback placeholder is empty until Step 4)
-  if (parsedBy === "gemini") {
-    const hasContent =
-      Boolean(profile.name) ||
-      profile.education.length > 0 ||
-      profile.experience.length > 0 ||
-      profile.skills.length > 0 ||
-      profile.projects.length > 0;
+  // "Not a resume" check
+  const hasContent =
+    Boolean(profile.name) ||
+    profile.education.length > 0 ||
+    profile.experience.length > 0 ||
+    profile.skills.length > 0 ||
+    profile.projects.length > 0;
 
-    if (!hasContent) {
-      throw new AppError("This doesn't look like a resume.", 422);
-    }
+  if (!hasContent) {
+    throw new AppError("This doesn't look like a resume.", 422);
   }
 
   return { profile, parsedBy, warnings };

@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Maya Lin | Portfolio</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #475569;
+      --border: #e2e8f0;
+      --accent: #db2777;
+      --accent-soft: rgba(219, 39, 119, 0.12);
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --bg: #0b1120;
+        --surface: #111827;
+        --text: #f1f5f9;
+        --muted: #94a3b8;
+        --border: #1e293b;
+      }
+    }
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+    html { scroll-behavior: smooth; }
+    body {
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      overflow-wrap: anywhere;
+    }
+    .container { max-width: 920px; margin: 0 auto; padding: 0 1.25rem; }
+    header {
+      position: sticky; top: 0; z-index: 20;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav-inner {
+      display: flex; align-items: center; justify-content: space-between;
+      height: 3.5rem;
+    }
+    .brand { font-weight: 700; font-size: 1rem; color: var(--text); text-decoration: none; }
+    .nav-links { display: flex; gap: 1.25rem; }
+    .nav-link { color: var(--muted); text-decoration: none; font-size: 0.9rem; font-weight: 500; }
+    .nav-link:hover { color: var(--accent); }
+    .menu-btn {
+      display: none; background: none; border: 1px solid var(--border);
+      color: var(--text); padding: 0.35rem 0.6rem; border-radius: 6px; cursor: pointer;
+    }
+    @media (max-width: 640px) {
+      .menu-btn { display: inline-block; }
+      .nav-links {
+        display: none; flex-direction: column; position: absolute;
+        top: 3.5rem; left: 0; right: 0; background: var(--surface);
+        border-bottom: 1px solid var(--border); padding: 1rem 1.25rem; gap: 0.75rem;
+      }
+      .nav-links.open { display: flex; }
+    }
+    .hero { padding: 3.5rem 0 2.5rem; display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap; }
+    .avatar {
+      width: 4.5rem; height: 4.5rem; border-radius: 50%;
+      background: var(--accent-soft); color: var(--accent);
+      display: flex; align-items: center; justify-content: center;
+      font-size: 1.5rem; font-weight: 700; flex-shrink: 0;
+    }
+    .hero-kicker { color: var(--accent); font-weight: 600; font-size: 0.95rem; margin-bottom: 0.25rem; }
+    h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); line-height: 1.2; margin-bottom: 0.4rem; }
+    .headline { color: var(--muted); font-size: 1.05rem; margin-bottom: 1rem; }
+    .hero-actions { display: flex; flex-wrap: wrap; gap: 0.6rem; }
+    .btn {
+      display: inline-block; padding: 0.5rem 1rem; border-radius: 8px;
+      font-size: 0.9rem; font-weight: 500; text-decoration: none;
+    }
+    .btn-primary { background: var(--accent); color: #ffffff; }
+    .btn-outline { border: 1px solid var(--border); color: var(--text); background: var(--surface); }
+    .section { padding: 2rem 0; border-top: 1px solid var(--border); }
+    h2 { font-size: 1.35rem; margin-bottom: 1rem; }
+    h3 { font-size: 1.05rem; }
+    .about-text { color: var(--muted); max-width: 72ch; }
+    .timeline { display: flex; flex-direction: column; gap: 1rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 1rem; }
+    .card {
+      background: var(--surface); border: 1px solid var(--border);
+      border-radius: 10px; padding: 1.15rem;
+    }
+    .card-header { display: flex; justify-content: space-between; align-items: flex-start; gap: 0.75rem; flex-wrap: wrap; }
+    .subtitle { color: var(--muted); font-size: 0.92rem; }
+    .meta { color: var(--muted); font-size: 0.85rem; white-space: nowrap; }
+    .bullets { margin-top: 0.65rem; padding-left: 1.2rem; color: var(--muted); font-size: 0.95rem; }
+    .bullets li + li { margin-top: 0.3rem; }
+    .card-desc { color: var(--muted); font-size: 0.94rem; margin-top: 0.4rem; }
+    .tags { display: flex; flex-wrap: wrap; gap: 0.45rem; margin-top: 0.75rem; }
+    .tag {
+      background: var(--accent-soft); color: var(--accent);
+      padding: 0.2rem 0.6rem; border-radius: 999px; font-size: 0.8rem; font-weight: 500;
+    }
+    .tag-lg { font-size: 0.88rem; padding: 0.3rem 0.75rem; }
+    .card-links { display: flex; flex-wrap: wrap; gap: 0.85rem; margin-top: 0.75rem; }
+    .text-link { color: var(--accent); text-decoration: none; font-size: 0.9rem; font-weight: 500; }
+    .text-link:hover { text-decoration: underline; }
+    .contact-card p + p { margin-top: 0.45rem; }
+    footer { padding: 2rem 0; border-top: 1px solid var(--border); text-align: center; color: var(--muted); font-size: 0.85rem; }
+    @media print {
+      header, .menu-btn { display: none !important; }
+      body { background: #ffffff; color: #000000; }
+      .card { break-inside: avoid; border-color: #cccccc; }
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="container nav-inner">
+      <a href="#" class="brand">Maya Lin</a>
+      <button class="menu-btn" aria-label="Toggle menu" onclick="document.getElementById('navLinks').classList.toggle('open')">Menu</button>
+             <nav id="navLinks" class="nav-links"><a href="#about" class="nav-link">About</a><a href="#experience" class="nav-link">Experience</a><a href="#projects" class="nav-link">Projects</a><a href="#skills" class="nav-link">Skills</a><a href="#education" class="nav-link">Education</a><a href="#contact" class="nav-link">Contact</a></nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <section class="hero">
+      <div class="avatar" aria-hidden="true">ML</div>
+      <div>
+        <p class="hero-kicker">Hello, I'm</p><h1>Maya Lin</h1>
+        <p class="headline">Senior Full-Stack Product Engineer</p>
+        <div class="hero-actions"><a href="mailto:maya.lin.synthetic@example.com" class="btn btn-primary">Email Me</a><a href="https://www.linkedin.com/in/maya-lin-synthetic-dev" target="_blank" rel="noopener noreferrer" class="btn btn-outline">LinkedIn</a><a href="https://github.com/mayalin-synthetic-code" target="_blank" rel="noopener noreferrer" class="btn btn-outline">GitHub</a></div>
+      </div>
+    </section>
+
+    <section id="about" class="section">
+        <h2>About</h2>
+        <p class="about-text">Product-minded Senior Full-Stack Engineer with 7+ years of experience architecting low-latency web applications, distributed APIs, and design systems. Proven track record of leading cross-functional engineering initiatives from zero-to-one prototype through multi-million-user production scale while reducing cloud infrastructure overhead.</p>
+      </section>
+    <section id="experience" class="section">
+          <h2>Experience</h2>
+          <div class="timeline">
+            
+              <article class="card">
+                <div class="card-header">
+                  <div>
+                    <h3>Staff Frontend &amp; Platform Engineer</h3>
+                    <p class="subtitle">Northstar Cloud Systems — Seattle, WA</p>
+                  </div>
+                  <span class="meta">2023 - Present</span>
+                </div>
+                
+              </article>
+              <article class="card">
+                <div class="card-header">
+                  <div>
+                    <h3>Software Engineer II</h3>
+                    <p class="subtitle">Cascade Financial Technologies — Bellevue, WA</p>
+                  </div>
+                  <span class="meta">2019 - 2023</span>
+                </div>
+                
+              </article>
+          </div>
+        </section>
+    <section id="projects" class="section">
+          <h2>Projects</h2>
+          <div class="grid">
+            
+              <article class="card">
+                <h3>PulseQuery — Open-Source SQL Visualizer (Source Code</h3>
+                
+                
+                <div class="card-links"><a href="https://github.com/mayalin-synthetic-code/pulsequery" target="_blank" rel="noopener noreferrer" class="text-link">GitHub ↗</a></div>
+              </article>
+              <article class="card">
+                <h3>Created a browser-based query plan analyzer for PostgreSQL and DuckDB using Rust compiled</h3>
+                
+                
+                
+              </article>
+              <article class="card">
+                <h3>to WebAssembly; garnered 2,400+ stars on GitHub.</h3>
+                
+                
+                
+              </article>
+              <article class="card">
+                <h3>ChronoGrid — Collaborative Timeline Engine 2022</h3>
+                
+                
+                <div class="card-links"><a href="https://chronogrid.example.org/case-study" target="_blank" rel="noopener noreferrer" class="text-link">Live Demo ↗</a></div>
+              </article>
+              <article class="card">
+                <h3>Engineered a CRDT-backed scheduling canvas capable of rendering 50,000 concurrent nodes at</h3>
+                
+                
+                
+              </article>
+              <article class="card">
+                <h3>60fps via HTML5 Canvas virtualization.</h3>
+                
+                
+                
+              </article>
+              <article class="card">
+                <h3>Maya Lin — Synthetic Resume 1Page 1 of 2</h3>
+                
+                
+                
+              </article>
+          </div>
+        </section>
+    <section id="skills" class="section">
+          <h2>Skills</h2>
+          <div class="tags skills-list">
+            <span class="tag tag-lg">CategoryTechnologies</span><span class="tag tag-lg">LanguagesTypeScript</span><span class="tag tag-lg">JavaScript (ES2024)</span><span class="tag tag-lg">Go</span><span class="tag tag-lg">Rust</span><span class="tag tag-lg">SQL</span><span class="tag tag-lg">HTML5</span><span class="tag tag-lg">CSS3</span><span class="tag tag-lg">FrameworksReact</span><span class="tag tag-lg">Next.js</span><span class="tag tag-lg">Node.js</span><span class="tag tag-lg">GraphQL</span><span class="tag tag-lg">Tailwind CSS</span><span class="tag tag-lg">WebAssembly</span><span class="tag tag-lg">InfrastructurePostgreSQL</span><span class="tag tag-lg">Redis</span><span class="tag tag-lg">Docker</span><span class="tag tag-lg">Kubernetes</span><span class="tag tag-lg">AWS (ECS</span><span class="tag tag-lg">S3</span><span class="tag tag-lg">RDS)</span><span class="tag tag-lg">GitHub Actions</span>
+          </div>
+        </section>
+    <section id="education" class="section">
+          <h2>Education</h2>
+          <div class="timeline">
+            
+              <article class="card">
+                <div class="card-header">
+                  <div>
+                    <h3>University of Washington — Seattle, WA</h3>
+                    
+                  </div>
+                  
+                </div>
+                
+              </article>
+          </div>
+        </section>
+    
+    <section id="contact" class="section">
+        <h2>Contact</h2>
+        <div class="card contact-card">
+          <p><strong>Email:</strong> <a href="mailto:maya.lin.synthetic@example.com" class="text-link">maya.lin.synthetic@example.com</a></p>
+          
+          <p><strong>Location:</strong> Seattle, WA</p>
+          <p><strong>LinkedIn:</strong> <a href="https://www.linkedin.com/in/maya-lin-synthetic-dev" target="_blank" rel="noopener noreferrer" class="text-link">https://www.linkedin.com/in/maya-lin-synthetic-dev</a></p>
+          <p><strong>GitHub:</strong> <a href="https://github.com/mayalin-synthetic-code" target="_blank" rel="noopener noreferrer" class="text-link">https://github.com/mayalin-synthetic-code</a></p>
+          
+        </div>
+      </section>
+  </main>
+
+  <footer>
+    <div class="container">
+      &copy; 2026 Maya Lin
+    </div>
+  </footer>
+</body>
+</html>

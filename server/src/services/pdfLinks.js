@@ -1,11 +1,72 @@
 import * as pdfjsLib from "pdfjs-dist/legacy/build/pdf.mjs";
 
+const TRACKING_PARAMS = new Set(["sa", "source", "ust", "usg"]);
+
+/**
+ * Unwraps common redirect wrappers (google.com/url, google.com/search, l.facebook.com/l.php)
+ * up to 3 rounds and strips tracking query parameters.
+ */
+export function cleanUrl(rawUrl) {
+  let current = (rawUrl || "").trim();
+  if (!current) return current;
+
+  for (let i = 0; i < 3; i++) {
+    let parsed;
+    try {
+      parsed = new URL(current);
+    } catch {
+      break;
+    }
+
+    const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
+    const pathname = parsed.pathname.toLowerCase();
+    let unwrapped = null;
+
+    if (host === "google.com" && (pathname === "/url" || pathname === "/search")) {
+      unwrapped = parsed.searchParams.get("q") || parsed.searchParams.get("url");
+    } else if (host === "l.facebook.com" && pathname === "/l.php") {
+      unwrapped = parsed.searchParams.get("u");
+    }
+
+    if (!unwrapped) break;
+
+    try {
+      unwrapped = decodeURIComponent(unwrapped).trim();
+    } catch {
+      unwrapped = unwrapped.trim();
+    }
+
+    if (/^(https?:\/\/|mailto:)/i.test(unwrapped)) {
+      current = unwrapped;
+    } else {
+      break;
+    }
+  }
+
+  // Strip tracking parameters from http(s) URLs
+  if (/^https?:\/\//i.test(current)) {
+    try {
+      const parsed = new URL(current);
+      for (const key of Array.from(parsed.searchParams.keys())) {
+        if (key.toLowerCase().startsWith("utm_") || TRACKING_PARAMS.has(key.toLowerCase())) {
+          parsed.searchParams.delete(key);
+        }
+      }
+      current = parsed.toString();
+    } catch {
+      // Keep current if URL parsing fails
+    }
+  }
+
+  return current;
+}
+
 /**
  * Extracts all clickable hyperlinks from a PDF buffer along with their visible labels.
  * Never throws: returns [] on any failure and logs a warning.
  *
  * @param {Buffer} buffer
- * @returns {Promise<Array<{ page: number, url: string, label: string }>>}
+ * @returns {Promise<Array<{ page: number, url: string, rawUrl: string, label: string }>>}
  */
 export async function extractLinks(buffer) {
   if (!buffer || !Buffer.isBuffer(buffer) || buffer.length === 0) {
@@ -13,7 +74,6 @@ export async function extractLinks(buffer) {
   }
 
   try {
-    // Pass a Uint8Array copy so pdfjs-dist doesn't detach the original Buffer
     const data = new Uint8Array(buffer);
     const loadingTask = pdfjsLib.getDocument({
       data,
@@ -39,13 +99,14 @@ export async function extractLinks(buffer) {
       const items = textContent.items || [];
 
       for (const annot of linkAnnots) {
-        const url = annot.url.trim();
+        const rawUrl = annot.url.trim();
+        const url = cleanUrl(rawUrl);
         const label = findLabelForRect(annot.rect, items);
-        rawLinks.push({ page: pageNum, url, label });
+        rawLinks.push({ page: pageNum, url, rawUrl, label });
       }
     }
 
-    // Deduplicate by URL, preferring non-empty labels
+    // Deduplicate by cleaned URL, preferring non-empty labels
     const seen = new Map();
     for (const item of rawLinks) {
       const key = item.url.toLowerCase();
@@ -83,11 +144,7 @@ function findLabelForRect(rect, textItems) {
     const w = item.width || 0;
     const itemRight = x + w;
 
-    // Check horizontal overlap and vertical proximity
-    const overlapsX = itemRight >= minX && x <= maxX;
-    const overlapsY = y >= minY && y <= maxY;
-
-    if (overlapsX && overlapsY) {
+    if (itemRight >= minX && x <= maxX && y >= minY && y <= maxY) {
       matched.push(item.str);
     }
   }
@@ -97,9 +154,6 @@ function findLabelForRect(rect, textItems) {
 
 /**
  * Classifies extracted PDF links into structured contact fields and remaining links.
- *
- * @param {Array<{ page: number, url: string, label: string }>} links
- * @returns {{ email: string|null, phone: string|null, linkedin: string|null, github: string|null, website: string|null, other: Array<{ page: number, url: string, label: string }> }}
  */
 export function classifyLinks(links = []) {
   const result = {
@@ -138,13 +192,11 @@ export function classifyLinks(links = []) {
       const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
       const pathParts = parsed.pathname.split("/").filter(Boolean);
 
-      // LinkedIn profile: linkedin.com/in/<user>
       if (host === "linkedin.com" && pathParts[0] === "in" && pathParts[1]) {
         if (!result.linkedin) result.linkedin = url;
         continue;
       }
 
-      // GitHub profile root: github.com/<user> (no repo path)
       if (host === "github.com" && pathParts.length === 1) {
         if (!result.github) result.github = url;
         continue;
@@ -156,7 +208,6 @@ export function classifyLinks(links = []) {
     }
   }
 
-  // If exactly one remaining "other" link looks like a personal site, promote it to website
   const personalCandidates = result.other.filter((item) => {
     const label = (item.label || "").toLowerCase();
     if (
@@ -169,7 +220,7 @@ export function classifyLinks(links = []) {
     try {
       const parsed = new URL(item.url);
       const pathParts = parsed.pathname.split("/").filter(Boolean);
-      return pathParts.length === 0; // bare domain
+      return pathParts.length === 0;
     } catch {
       return false;
     }

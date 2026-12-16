@@ -12,7 +12,7 @@ export class GeminiError extends Error {
   }
 }
 
-const TIMEOUT_MS = 25_000;
+const TIMEOUT_MS = 60_000;
 const RETRY_DELAY_MS = 2_000;
 
 const SYSTEM_INSTRUCTION = `You are a strict resume-to-JSON extraction engine.
@@ -113,69 +113,97 @@ function stripCodeFences(raw) {
     .trim();
 }
 
-function classifyApiError(err) {
+function classifyApiError(err, timedOut = false) {
   if (err instanceof GeminiError) return err;
+
+  if (timedOut) {
+    return new GeminiError("TIMEOUT", `Gemini request timed out after ${TIMEOUT_MS}ms.`);
+  }
 
   const status = err?.status || err?.statusCode || err?.response?.status;
   const msg = (err?.message || "").toLowerCase();
 
-  if (err?.name === "TimeoutError" || msg.includes("timeout")) {
-    return new GeminiError("TIMEOUT", "Gemini request timed out.");
+  if (status === 401 || status === 403 || msg.includes("api key") || msg.includes("unauthorized") || msg.includes("forbidden")) {
+    return new GeminiError("NO_KEY", err?.message || "Invalid or unauthorized Gemini API key.");
   }
   if (status === 429 || msg.includes("429") || msg.includes("rate limit") || msg.includes("quota")) {
-    return new GeminiError("RATE_LIMIT", "Gemini rate limit exceeded.");
+    return new GeminiError("RATE_LIMIT", err?.message || "Gemini rate limit exceeded.");
   }
   if (msg.includes("safety") || msg.includes("blocked")) {
-    return new GeminiError("BLOCKED", "Gemini blocked the response due to safety filters.");
+    return new GeminiError("BLOCKED", err?.message || "Gemini blocked the response due to safety filters.");
   }
-  if (status >= 500 || msg.includes("500") || msg.includes("503") || msg.includes("unavailable")) {
-    return new GeminiError("API_ERROR", `Gemini server error (${status || "5xx"}).`);
+  if (status === 400 || status === 404 || status >= 500) {
+    return new GeminiError("API_ERROR", err?.message || `Gemini API error (${status}).`);
   }
   return new GeminiError("API_ERROR", err?.message || "Gemini API error.");
 }
 
-async function callGeminiOnce(ai, model, contents) {
-  const timeoutPromise = new Promise((_, reject) =>
-    setTimeout(() => reject(new GeminiError("TIMEOUT", "Gemini request timed out.")), TIMEOUT_MS)
-  );
+async function generateWithOptionalThinking(ai, model, contents, abortSignal) {
+  const baseConfig = {
+    systemInstruction: SYSTEM_INSTRUCTION,
+    responseMimeType: "application/json",
+    responseSchema: RESPONSE_SCHEMA,
+    temperature: 0.1,
+    abortSignal,
+    thinkingConfig: { thinkingBudget: 0 },
+  };
 
-  const apiPromise = ai.models.generateContent({
-    model,
-    contents,
-    config: {
-      systemInstruction: SYSTEM_INSTRUCTION,
-      responseMimeType: "application/json",
-      responseSchema: RESPONSE_SCHEMA,
-      temperature: 0.1,
-    },
-  });
-
-  const response = await Promise.race([apiPromise, timeoutPromise]);
-
-  if (!response || !response.text) {
-    throw new GeminiError("BLOCKED", "Gemini returned an empty or blocked response.");
-  }
-
-  let parsed;
   try {
-    parsed = JSON.parse(stripCodeFences(response.text));
-  } catch {
-    throw new GeminiError("INVALID_JSON", "Gemini returned invalid JSON.");
+    return await ai.models.generateContent({ model, contents, config: baseConfig });
+  } catch (err) {
+    const msg = (err?.message || "").toLowerCase();
+    // If the model rejects thinkingConfig, retry without it
+    if (msg.includes("thinking") && !abortSignal.aborted) {
+      const { thinkingConfig, ...fallbackConfig } = baseConfig;
+      return await ai.models.generateContent({ model, contents, config: fallbackConfig });
+    }
+    throw err;
   }
+}
 
-  const validated = profileSchema.safeParse(parsed);
-  if (!validated.success) {
-    throw new GeminiError("INVALID_JSON", "Gemini JSON did not match profile schema.");
+async function callGeminiOnce(ai, model, contents) {
+  const controller = new AbortController();
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, TIMEOUT_MS);
+
+  const start = Date.now();
+  try {
+    const response = await generateWithOptionalThinking(ai, model, contents, controller.signal);
+    const elapsed = Date.now() - start;
+
+    if (!response || !response.text) {
+      throw new GeminiError("BLOCKED", "Gemini returned an empty or blocked response.");
+    }
+
+    let parsed;
+    try {
+      parsed = JSON.parse(stripCodeFences(response.text));
+    } catch {
+      throw new GeminiError("INVALID_JSON", "Gemini returned invalid JSON.");
+    }
+
+    const validated = profileSchema.safeParse(parsed);
+    if (!validated.success) {
+      throw new GeminiError("INVALID_JSON", "Gemini JSON did not match profile schema.");
+    }
+
+    console.log(`Gemini parsed successfully in ${elapsed} ms (model: ${model})`);
+    return validated.data;
+  } catch (err) {
+    const elapsed = Date.now() - start;
+    console.warn(`Gemini attempt failed after ${elapsed} ms:`, err?.message || err);
+    throw classifyApiError(err, timedOut);
+  } finally {
+    clearTimeout(timer);
   }
-
-  return validated.data;
 }
 
 /**
  * Parses a resume using Gemini (@google/genai) with JSON mode + responseSchema.
- * Retries once on 429, 5xx, timeout, or invalid JSON.
- *
- * @param {{ text?: string, pdfBuffer?: Buffer, links?: Array<{ page: number, url: string, label: string }> }} input
+ * Retries once on RATE_LIMIT, TIMEOUT, INVALID_JSON, or 5xx API_ERROR.
  */
 export async function parseWithGemini({ text = "", pdfBuffer = null, links = [] }) {
   const apiKey = (process.env.GEMINI_API_KEY || "").trim();
@@ -186,7 +214,6 @@ export async function parseWithGemini({ text = "", pdfBuffer = null, links = [] 
   const model = process.env.GEMINI_MODEL || "gemini-2.5-flash";
   const ai = new GoogleGenAI({ apiKey });
 
-  // Build contents: prefer extracted text if >= 100 chars, else send PDF bytes for scanned PDFs
   const parts = [];
   if (text && text.trim().length >= 100) {
     parts.push({ text: `<resume>\n${text}\n</resume>` });
@@ -208,6 +235,7 @@ export async function parseWithGemini({ text = "", pdfBuffer = null, links = [] 
   parts.push({ text: `<hyperlinks_in_pdf>\n${linksText}\n</hyperlinks_in_pdf>` });
 
   const retryable = new Set(["RATE_LIMIT", "TIMEOUT", "INVALID_JSON", "API_ERROR"]);
+  const fallbackModel = (process.env.GEMINI_FALLBACK_MODEL || "gemini-2.5-flash-lite").trim();
 
   try {
     return await callGeminiOnce(ai, model, parts);
@@ -221,7 +249,16 @@ export async function parseWithGemini({ text = "", pdfBuffer = null, links = [] 
     try {
       return await callGeminiOnce(ai, model, parts);
     } catch (retryErr) {
-      throw classifyApiError(retryErr);
+      const retryClassified = classifyApiError(retryErr);
+      if (
+        (retryClassified.reason === "API_ERROR" || retryClassified.reason === "TIMEOUT") &&
+        fallbackModel &&
+        fallbackModel !== model
+      ) {
+        console.warn(`Primary model ${model} failed (${retryClassified.reason}); trying fallback model ${fallbackModel}`);
+        return await callGeminiOnce(ai, fallbackModel, parts);
+      }
+      throw retryClassified;
     }
   }
 }

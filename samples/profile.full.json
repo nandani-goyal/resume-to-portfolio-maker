@@ -1,0 +1,54 @@
+{
+  "name": "Maya Lin",
+  "headline": "Senior Full-Stack Engineer",
+  "about": "Full-stack engineer with experience building scalable web applications and developer tools.",
+  "aboutSource": "resume",
+  "education": [
+    {
+      "institution": "University of California, Berkeley",
+      "degree": "B.S.",
+      "field": "Computer Science",
+      "startYear": "2016",
+      "endYear": "2020",
+      "grade": "3.85/4.0"
+    }
+  ],
+  "experience": [
+    {
+      "role": "Senior Software Engineer",
+      "company": "Northstar Systems",
+      "location": "San Francisco, CA",
+      "start": "Jun 2022",
+      "end": "Present",
+      "description": [
+        "Designed and maintained the core component library.",
+        "Reduced API p95 latency by 35% through query optimization."
+      ]
+    }
+  ],
+  "skills": ["JavaScript", "TypeScript", "React", "Node.js", "PostgreSQL", "Docker"],
+  "projects": [
+    {
+      "title": "PulseQuery",
+      "description": "Open-source SQL visualizer and query planner.",
+      "techStack": ["React", "Node.js", "PostgreSQL"],
+      "links": ["https://github.com/mayalin-synthetic-code/pulsequery", "https://pulsequery-demo.example.org"]
+    }
+  ],
+  "certifications": [
+    {
+      "title": "AWS Certified Solutions Architect",
+      "issuer": "Amazon Web Services",
+      "year": "2023",
+      "link": null
+    }
+  ],
+  "contact": {
+    "email": "maya.lin.synthetic@example.com",
+    "phone": "+1-555-0199",
+    "location": "San Francisco, CA",
+    "linkedin": "https://www.linkedin.com/in/maya-lin-synthetic-dev",
+    "github": "https://github.com/mayalin-synthetic-code",
+    "website": "https://mayalin.synthetic.portfolio.example.org"
+  }
+}
